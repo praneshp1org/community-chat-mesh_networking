@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Community Local Chat</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏘️</text></svg>">
+    <!-- PeerJS library for mesh networking -->
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+    <!-- Main Container -->
+    <div class="container">
+        
+        <!-- Header -->
+        <div class="header">
+            <h1>🏘️ Community Local Chat</h1>
+            <div class="status-bar">
+                <span id="connectionStatus" class="status-item">
+                    <span class="status-dot connecting"></span>
+                    Connecting...
+                </span>
+                <span class="status-divider">•</span>
+                <span class="status-item">
+                    <span id="userCount">0</span> users online
+                </span>
+                <span class="status-divider">•</span>
+                <span class="status-item" id="currentTime"></span>
+            </div>
+        </div>
+
+        <!-- Emergency Banner (hidden by default) -->
+        <div class="emergency-banner" id="emergencyBanner" style="display: none;">
+            🚨 EMERGENCY CHANNEL ACTIVE - Important announcements only
+        </div>
+        
+        <!-- Channel Navigation -->
+        <div class="channels">
+            <button class="channel-btn active" data-channel="general">
+                <span class="channel-icon">💬</span>
+                <span>General</span>
+                <span class="message-count" id="count-general">0</span>
+            </button>
+            <button class="channel-btn emergency-btn" data-channel="emergency">
+                <span class="channel-icon">🚨</span>
+                <span>Emergency</span>
+                <span class="message-count" id="count-emergency">0</span>
+            </button>
+            <button class="channel-btn" data-channel="resources">
+                <span class="channel-icon">📦</span>
+                <span>Resources</span>
+                <span class="message-count" id="count-resources">0</span>
+            </button>
+            <button class="channel-btn" data-channel="news">
+                <span class="channel-icon">📰</span>
+                <span>News</span>
+                <span class="message-count" id="count-news">0</span>
+            </button>
+            <!-- New Mesh Network Channel -->
+            <button class="channel-btn mesh-btn" data-channel="mesh">
+                <span class="channel-icon">📡</span>
+                <span>Mesh</span>
+                <span class="message-count" id="count-mesh">0</span>
+            </button>
+        </div>
+        
+        <!-- Main Chat Area -->
+        <div class="chat-main">
+            
+            <!-- Messages Container -->
+            <div class="messages-container" id="messagesContainer">
+                
+                <!-- Welcome Message -->
+                <div class="message system-message welcome-message">
+                    <div class="message-content">
+                        <h3>👋 Welcome to Community Local Chat!</h3>
+                        <p>This chat system works entirely on your local network - no internet required.</p>
+                        <ul>
+                            <li><strong>General:</strong> Regular community discussions</li>
+                            <li><strong>Emergency:</strong> Urgent announcements only</li>
+                            <li><strong>Resources:</strong> Share supplies, tools, services</li>
+                            <li><strong>News:</strong> Important community updates</li>
+                            <li><strong>Mesh:</strong> Off-grid communication via device-to-device network</li>
+                        </ul>
+                        <p>👥 <strong>Stay connected with your neighbors!</strong></p>
+                        <p>📡 <strong>In case of internet outage:</strong> Click "Switch to Mesh Mode" to enable off-grid communication</p>
+                    </div>
+                </div>
+                
+            </div>
+            
+            <!-- Typing Indicator -->
+            <div class="typing-indicator" id="typingIndicator" style="display: none;">
+                <div class="typing-content">
+                    <span class="typing-dots">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                    </span>
+                    <span id="typingText">Someone is typing...</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Input Area -->
+        <div class="input-area">
+            <div class="user-input">
+                <input 
+                    type="text" 
+                    id="usernameInput" 
+                    placeholder="Your name" 
+                    maxlength="20"
+                    autocomplete="off"
+                >
+            </div>
+            <div class="message-input-container">
+                <input 
+                    type="text" 
+                    id="messageInput" 
+                    placeholder="Type your message here..." 
+                    maxlength="300"
+                    autocomplete="off"
+                >
+                <button id="sendButton" class="send-button" disabled>
+                    <span class="send-icon">📤</span>
+                    <span class="send-text">Send</span>
+                </button>
+            </div>
+            <!-- Mesh Network Controls -->
+            <div class="controls">
+                <!-- Mesh toggle button will be added here by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Connection Lost Modal -->
+    <div class="modal" id="connectionModal" style="display: none;">
+        <div class="modal-content">
+            <h3>🔌 Connection Lost</h3>
+            <p>Trying to reconnect to the chat server...</p>
+            <div class="loading-spinner"></div>
+            <p>Or switch to mesh mode to continue chatting without a server</p>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
