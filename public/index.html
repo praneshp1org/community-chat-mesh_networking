@@ -81,10 +81,10 @@
                             <li><strong>Emergency:</strong> Urgent announcements only</li>
                             <li><strong>Resources:</strong> Share supplies, tools, services</li>
                             <li><strong>News:</strong> Important community updates</li>
-                            <li><strong>Mesh:</strong> Off-grid communication via device-to-device network</li>
+                            <li><strong>Mesh:</strong> Off-grid communication via direct device connections</li>
                         </ul>
                         <p>👥 <strong>Stay connected with your neighbors!</strong></p>
-                        <p>📡 <strong>In case of internet outage:</strong> Click "Switch to Mesh Mode" to enable off-grid communication</p>
+                        <p>📡 <strong>In case of internet outage:</strong> Click "Switch to Mesh Mode" below to enable off-grid communication</p>
                     </div>
                 </div>
                 
@@ -140,7 +140,10 @@
             <h3>🔌 Connection Lost</h3>
             <p>Trying to reconnect to the chat server...</p>
             <div class="loading-spinner"></div>
-            <p>Or switch to mesh mode to continue chatting without a server</p>
+            <p style="margin-top: 15px;">Can't connect? Try mesh mode:</p>
+            <button id="modalMeshButton" class="mesh-toggle" style="margin-top: 10px;">
+                <span class="toggle-icon">📡</span> Switch to Mesh Mode
+            </button>
         </div>
     </div>
 

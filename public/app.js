@@ -59,6 +59,16 @@ function init() {
     } else {
         usernameInput.focus();
     }
+    
+    // Setup modal mesh mode button
+    const modalMeshButton = document.getElementById('modalMeshButton');
+    if (modalMeshButton) {
+        modalMeshButton.addEventListener('click', () => {
+            if (!isInMeshMode) {
+                switchToMeshMode();
+            }
+        });
+    }
 }
 
 // Load saved username from localStorage
@@ -517,35 +527,119 @@ function playNotificationSound() {
     }
 }
 
-// Initialize mesh networking
-function initializeMeshNetworking() {
-    // Try to connect to server first
-    socket.io.on('reconnect_error', (error) => {
-        console.log('Reconnection error, attempting to switch to mesh mode:', error);
-        if (!isInMeshMode) {
-            switchToMeshMode();
+// Start local peer discovery with improved UI (no QR code)
+function startLocalPeerDiscovery() {
+    // Display your own peer ID with copy functionality
+    const peerIdDisplay = document.createElement('div');
+    peerIdDisplay.className = 'peer-id-display';
+    peerIdDisplay.innerHTML = `
+        <div>Your Mesh Network ID</div>
+        <div class="peer-id-value">${peerId}</div>
+        <button class="copy-btn" id="copyPeerId">Copy ID</button>
+    `;
+    document.querySelector('.controls').appendChild(peerIdDisplay);
+    
+    // Add copy functionality
+    document.getElementById('copyPeerId').addEventListener('click', () => {
+        navigator.clipboard.writeText(peerId).then(() => {
+            const copyBtn = document.getElementById('copyPeerId');
+            copyBtn.textContent = 'Copied!';
+            setTimeout(() => {
+                copyBtn.textContent = 'Copy ID';
+            }, 2000);
+        });
+    });
+    
+    // Setup connection status display
+    const meshStatus = document.createElement('div');
+    meshStatus.className = 'mesh-status';
+    meshStatus.innerHTML = `
+        <div class="status-indicator"></div>
+        <div>Mesh Mode Active</div>
+    `;
+    document.querySelector('.controls').appendChild(meshStatus);
+    
+    // Setup manual peer connection with improved UI
+    const peerForm = document.createElement('div');
+    peerForm.className = 'peer-form';
+    peerForm.innerHTML = `
+        <div class="peer-form-header">
+            <span class="mesh-icon">📡</span>
+            Connect to another device
+        </div>
+        <div class="peer-connect-container">
+            <input type="text" id="peerIdInput" placeholder="Enter the Mesh ID of another device">
+            <button id="connectBtn">Connect</button>
+        </div>
+    `;
+    document.querySelector('.controls').appendChild(peerForm);
+    
+    // Setup connections display
+    const connectionsDisplay = document.createElement('div');
+    connectionsDisplay.className = 'connections-display';
+    connectionsDisplay.innerHTML = `
+        <div>Connected devices:</div>
+        <div class="connections-count">0</div>
+    `;
+    document.querySelector('.controls').appendChild(connectionsDisplay);
+    
+    // Add connection functionality
+    document.getElementById('connectBtn').addEventListener('click', () => {
+        const peerIdInput = document.getElementById('peerIdInput');
+        const peerId = peerIdInput.value.trim();
+        
+        if (peerId && peerId !== peer.id && !connections[peerId]) {
+            // Show connecting status
+            const connectBtn = document.getElementById('connectBtn');
+            const originalText = connectBtn.textContent;
+            connectBtn.textContent = 'Connecting...';
+            connectBtn.disabled = true;
+            
+            // Try to connect
+            const conn = peer.connect(peerId);
+            handlePeerConnection(conn);
+            
+            // Reset button after a delay
+            setTimeout(() => {
+                peerIdInput.value = '';
+                connectBtn.textContent = originalText;
+                connectBtn.disabled = false;
+            }, 2000);
+            
+            // Add system message
+            const systemMessage = {
+                id: Date.now(),
+                username: 'System',
+                content: `Connecting to peer: ${peerId}`,
+                timestamp: new Date(),
+                isSystem: true,
+                channel: currentChannel
+            };
+            addMessage(systemMessage);
         }
     });
     
-    // Setup manual mesh mode toggle
-    const meshToggle = document.createElement('button');
-    meshToggle.id = 'meshToggle';
-    meshToggle.className = 'mesh-toggle';
-    meshToggle.textContent = 'Switch to Mesh Mode';
-    meshToggle.addEventListener('click', toggleMeshMode);
-    document.querySelector('.controls').appendChild(meshToggle);
+    // Add enter key press handler
+    document.getElementById('peerIdInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            document.getElementById('connectBtn').click();
+        }
+    });
 }
 
-// Toggle between server and mesh mode
-function toggleMeshMode() {
-    if (isInMeshMode) {
-        switchToServerMode();
-    } else {
-        switchToMeshMode();
+// Update peer count with improved display
+function updatePeerCount() {
+    const peerCount = Object.keys(connections).length;
+    userCount.textContent = peerCount + 1; // +1 for self
+    
+    // Update connections counter in mesh UI if it exists
+    const connectionsCount = document.querySelector('.connections-count');
+    if (connectionsCount) {
+        connectionsCount.textContent = peerCount;
     }
 }
 
-// Switch to mesh networking mode
+// Switch to mesh networking mode with improved UI
 function switchToMeshMode() {
     if (!window.Peer) {
         // Load PeerJS script if not already loaded
@@ -558,11 +652,15 @@ function switchToMeshMode() {
     }
 }
 
-// Initialize PeerJS for P2P communication
+// Initialize PeerJS for P2P communication with improved UI
 function initializePeerJS() {
     isInMeshMode = true;
     updateConnectionStatus('mesh', 'Mesh Network Active');
-    document.getElementById('meshToggle').textContent = 'Switch to Server Mode';
+    
+    // Update toggle button
+    const meshToggleBtn = document.getElementById('meshToggle');
+    meshToggleBtn.textContent = 'Switch to Server Mode';
+    meshToggleBtn.classList.add('active');
     
     // Generate a random peer ID with a location prefix for discovery
     peerId = `community-chat-${Math.random().toString(36).substring(2, 15)}`;
@@ -587,7 +685,7 @@ function initializePeerJS() {
         connectionModal.style.display = 'none';
         const systemMessage = {
             username: 'System',
-            content: '🔄 Switched to mesh network mode. You can communicate without internet!',
+            content: '🔄 Switched to mesh network mode. Share your Mesh ID to connect with others without internet!',
             timestamp: new Date(),
             isSystem: true,
             channel: currentChannel
@@ -612,225 +710,16 @@ function initializePeerJS() {
     });
 }
 
-// Handle peer connections
-function handlePeerConnection(conn) {
-    connections[conn.peer] = conn;
-    discoveredPeers.add(conn.peer);
-    
-    conn.on('open', () => {
-        console.log('Connected to peer:', conn.peer);
-        
-        // Exchange peer lists to improve mesh connectivity
-        conn.send({
-            type: 'peerList',
-            peers: Array.from(discoveredPeers)
-        });
-        
-        // Send current username
-        conn.send({
-            type: 'userJoin',
-            username: username
-        });
-        
-        // Share message history with new peer
-        Object.keys(meshMessageHistory).forEach(channel => {
-            if (meshMessageHistory[channel] && meshMessageHistory[channel].length > 0) {
-                conn.send({
-                    type: 'messageHistory',
-                    channel: channel,
-                    messages: meshMessageHistory[channel]
-                });
-            }
-        });
-        
-        updatePeerCount();
-    });
-    
-    conn.on('data', (data) => {
-        handlePeerData(data, conn);
-    });
-    
-    conn.on('close', () => {
-        delete connections[conn.peer];
-        updatePeerCount();
-    });
-    
-    conn.on('error', (err) => {
-        console.error('Connection error:', err);
-        delete connections[conn.peer];
-        updatePeerCount();
-    });
-}
-
-// Handle data received from peers
-function handlePeerData(data, conn) {
-    switch(data.type) {
-        case 'message':
-            // Add message to UI
-            addMessage(data.message);
-            
-            // Store in message history
-            if (!meshMessageHistory[data.message.channel]) {
-                meshMessageHistory[data.message.channel] = [];
-            }
-            meshMessageHistory[data.message.channel].push(data.message);
-            storeMeshMessage(data.message);
-            
-            // Relay message to other peers (except sender)
-            relayMessageToOtherPeers(data, conn.peer);
-            break;
-            
-        case 'userJoin':
-            const joinMessage = {
-                id: Date.now(),
-                username: 'System',
-                content: `${data.username} joined the mesh network`,
-                timestamp: new Date(),
-                isSystem: true,
-                channel: 'general'
-            };
-            addMessage(joinMessage);
-            storePeerInfo(conn.peer, data.username);
-            break;
-            
-        case 'peerList':
-            // Connect to new peers we haven't discovered yet
-            connectToNewPeers(data.peers);
-            break;
-            
-        case 'typing':
-            if (data.username !== username && data.channel === currentChannel) {
-                showTypingIndicator(data.username);
-            }
-            break;
-            
-        case 'stopTyping':
-            if (data.channel === currentChannel) {
-                hideTypingIndicator();
-            }
-            break;
-            
-        case 'messageHistory':
-            if (!meshMessageHistory[data.channel]) {
-                meshMessageHistory[data.channel] = [];
-            }
-            
-            // Merge histories without duplicates
-            data.messages.forEach(message => {
-                const messageExists = meshMessageHistory[data.channel].some(m => m.id === message.id);
-                if (!messageExists) {
-                    meshMessageHistory[data.channel].push(message);
-                }
-            });
-            
-            // Display messages if on current channel
-            if (data.channel === currentChannel) {
-                meshMessageHistory[data.channel].forEach(message => {
-                    addMessage(message, false);
-                });
-                scrollToBottom();
-            }
-            break;
+// Toggle between server and mesh mode with improved UI
+function toggleMeshMode() {
+    if (isInMeshMode) {
+        switchToServerMode();
+    } else {
+        switchToMeshMode();
     }
 }
 
-// Connect to newly discovered peers
-function connectToNewPeers(peerList) {
-    peerList.forEach(peerId => {
-        if (peerId !== peer.id && !connections[peerId] && !discoveredPeers.has(peerId)) {
-            console.log('Connecting to new peer:', peerId);
-            const conn = peer.connect(peerId);
-            handlePeerConnection(conn);
-        }
-    });
-}
-
-// Relay message to other peers
-function relayMessageToOtherPeers(data, senderPeerId) {
-    Object.keys(connections).forEach(peerId => {
-        if (peerId !== senderPeerId) {
-            connections[peerId].send(data);
-        }
-    });
-}
-
-// Start local peer discovery using QR codes and local IP
-function startLocalPeerDiscovery() {
-    // Create a QR code for this peer
-    const qrContainer = document.createElement('div');
-    qrContainer.id = 'qrCode';
-    qrContainer.className = 'qr-code';
-    document.body.appendChild(qrContainer);
-    
-    // Add a button to show/hide QR code
-    const qrToggle = document.createElement('button');
-    qrToggle.id = 'qrToggle';
-    qrToggle.className = 'qr-toggle';
-    qrToggle.textContent = 'Show QR Code';
-    qrToggle.addEventListener('click', () => {
-        const qrCode = document.getElementById('qrCode');
-        if (qrCode.style.display === 'none' || !qrCode.style.display) {
-            qrCode.style.display = 'flex';
-            generateQRCode();
-            qrToggle.textContent = 'Hide QR Code';
-        } else {
-            qrCode.style.display = 'none';
-            qrToggle.textContent = 'Show QR Code';
-        }
-    });
-    document.querySelector('.controls').appendChild(qrToggle);
-    
-    // Setup manual peer connection
-    const peerForm = document.createElement('div');
-    peerForm.className = 'peer-form';
-    peerForm.innerHTML = `
-        <input type="text" id="peerIdInput" placeholder="Enter Peer ID">
-        <button id="connectBtn">Connect</button>
-    `;
-    document.querySelector('.controls').appendChild(peerForm);
-    
-    document.getElementById('connectBtn').addEventListener('click', () => {
-        const peerIdInput = document.getElementById('peerIdInput');
-        const peerId = peerIdInput.value.trim();
-        
-        if (peerId && peerId !== peer.id && !connections[peerId]) {
-            const conn = peer.connect(peerId);
-            handlePeerConnection(conn);
-            peerIdInput.value = '';
-        }
-    });
-    
-    // Display your own peer ID
-    const peerIdDisplay = document.createElement('div');
-    peerIdDisplay.className = 'peer-id-display';
-    peerIdDisplay.textContent = `Your Peer ID: ${peerId}`;
-    document.querySelector('.controls').appendChild(peerIdDisplay);
-}
-
-// Generate QR code for peer connection
-function generateQRCode() {
-    const qrContainer = document.getElementById('qrCode');
-    qrContainer.innerHTML = '';
-    
-    // Display text instructions
-    const instructions = document.createElement('div');
-    instructions.className = 'qr-instructions';
-    instructions.innerHTML = `
-        <h3>Connect to this device</h3>
-        <p>1. Switch to Mesh Mode on the other device</p>
-        <p>2. Enter this Peer ID: <strong>${peerId}</strong></p>
-        <p>3. Click "Connect"</p>
-    `;
-    qrContainer.appendChild(instructions);
-}
-
-// Update peer count
-function updatePeerCount() {
-    const peerCount = Object.keys(connections).length;
-    userCount.textContent = peerCount + 1; // +1 for self
-}
-
-// Switch back to server mode
+// Switch back to server mode with improved UI
 function switchToServerMode() {
     if (peer) {
         peer.destroy();
@@ -840,19 +729,51 @@ function switchToServerMode() {
     isInMeshMode = false;
     
     // Clean up UI elements
-    const meshElements = ['qrCode', 'qrToggle', 'peerIdInput', 'connectBtn'];
-    meshElements.forEach(id => {
-        const element = document.getElementById(id);
-        if (element) element.parentNode.removeChild(element);
-    });
+    const controlsDiv = document.querySelector('.controls');
+    controlsDiv.innerHTML = '';
     
-    document.getElementById('meshToggle').textContent = 'Switch to Mesh Mode';
+    // Add mesh toggle button back
+    const meshToggle = document.createElement('button');
+    meshToggle.id = 'meshToggle';
+    meshToggle.className = 'mesh-toggle';
+    meshToggle.innerHTML = '<span class="toggle-icon">📡</span> Switch to Mesh Mode';
+    meshToggle.addEventListener('click', toggleMeshMode);
+    controlsDiv.appendChild(meshToggle);
     
     // Try to reconnect to server
     socket.connect();
     
     // Update UI
     updateConnectionStatus('connecting', 'Connecting to server...');
+    
+    // Add system message
+    const systemMessage = {
+        username: 'System',
+        content: 'Switched to server mode. Connecting to server...',
+        timestamp: new Date(),
+        isSystem: true,
+        channel: currentChannel
+    };
+    addMessage(systemMessage);
+}
+
+// Initialize mesh networking with improved UI
+function initializeMeshNetworking() {
+    // Try to connect to server first
+    socket.io.on('reconnect_error', (error) => {
+        console.log('Reconnection error, attempting to switch to mesh mode:', error);
+        if (!isInMeshMode) {
+            switchToMeshMode();
+        }
+    });
+    
+    // Setup manual mesh mode toggle with improved UI
+    const meshToggle = document.createElement('button');
+    meshToggle.id = 'meshToggle';
+    meshToggle.className = 'mesh-toggle';
+    meshToggle.innerHTML = '<span class="toggle-icon">📡</span> Switch to Mesh Mode';
+    meshToggle.addEventListener('click', toggleMeshMode);
+    document.querySelector('.controls').appendChild(meshToggle);
 }
 
 // Add persistent storage for mesh mode
